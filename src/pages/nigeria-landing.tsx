@@ -149,10 +149,10 @@ const VALUES: Value[] = [
 ];
 
 const TEAM: TeamMember[] = [
-  { initial: "A", name: "Agahiu Amos", role: "National Coordinator" },
-  { initial: "M", name: "Musa Abubakar", role: "Northern Region Lead" },
-  { initial: "T", name: "Tokunbo Fasanya", role: "Legal Advisor" },
-  { initial: "C", name: "Chidi Eze", role: "Communications Director" },
+  { initial: "A", name: "Awulu Agahiu", role: "National Coordinator" },
+  { initial: "M", name: "Ijeoma Hope A", role: "Member" },
+  { initial: "T", name: "Suleiman O. G", role: "Member" },
+  { initial: "C", name: "Utenwojo E. A", role: "Member" },
 ];
 
 const MARQUEE_ITEMS = [
