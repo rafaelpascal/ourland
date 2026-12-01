@@ -1,25 +1,10 @@
 import { useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
+import { Link } from "react-router-dom";
 
-interface FormState {
-  firstName: string;
-  lastName: string;
-  nyscCertNo: string;
-  votersCardNo: string;
-  stateOfResidence: string;
-  email: string;
-  whatsapp: string;
-}
-
-interface FormErrors {
-  firstName?: string;
-  lastName?: string;
-  nyscCertNo?: string;
-  votersCardNo?: string;
-  stateOfResidence?: string;
-  email?: string;
-  whatsapp?: string;
-}
+import { NIGERIAN_STATES, normalizeRegistration, validateRegistration, submitRegistration, RegistrationError } from "../lib/registration";
+import { ROUTES } from "../constants/routes";
+import type { FormState, FormErrors } from "../lib/registration";
 
 interface InputFieldProps {
   label: string;
@@ -30,47 +15,9 @@ interface InputFieldProps {
   onChange: (e: ChangeEvent<HTMLInputElement>) => void;
   required?: boolean;
   icon?: string;
+  error?: string;
 }
 
-const NIGERIAN_STATES: string[] = [
-  "Abia",
-  "Adamawa",
-  "Akwa Ibom",
-  "Anambra",
-  "Bauchi",
-  "Bayelsa",
-  "Benue",
-  "Borno",
-  "Cross River",
-  "Delta",
-  "Ebonyi",
-  "Edo",
-  "Ekiti",
-  "Enugu",
-  "FCT - Abuja",
-  "Gombe",
-  "Imo",
-  "Jigawa",
-  "Kaduna",
-  "Kano",
-  "Katsina",
-  "Kebbi",
-  "Kogi",
-  "Kwara",
-  "Lagos",
-  "Nasarawa",
-  "Niger",
-  "Ogun",
-  "Ondo",
-  "Osun",
-  "Oyo",
-  "Plateau",
-  "Rivers",
-  "Sokoto",
-  "Taraba",
-  "Yobe",
-  "Zamfara",
-];
 
 // ── Sub-components ─────────────────────────────────────────────────────────────
 const CoatOfArms = () => (
@@ -150,9 +97,10 @@ const InputField = ({
   onChange,
   required = false,
   icon,
+  error,
 }: InputFieldProps) => (
   <div className="group">
-    <label className="block text-xs font-semibold text-emerald-800 mb-1.5 tracking-widest uppercase">
+    <label htmlFor={name} className="block text-xs font-semibold text-emerald-800 mb-1.5 tracking-widest uppercase">
       {label} {required && <span className="text-red-600">*</span>}
     </label>
     <div className="relative">
@@ -162,6 +110,10 @@ const InputField = ({
         </span>
       )}
       <input
+        id={name}
+        aria-invalid={Boolean(error)}
+        aria-describedby={error ? `${name}-error` : undefined}
+        maxLength={name === "email" ? 254 : name === "firstName" || name === "lastName" ? 100 : 50}
         type={type}
         name={name}
         value={value}
@@ -188,51 +140,46 @@ export default function App() {
   const [submitted, setSubmitted] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(false);
   const [errors, setErrors] = useState<FormErrors>({});
+  const [submitError, setSubmitError] = useState("");
+  const [referenceId, setReferenceId] = useState("");
 
   const handleChange = (
     e: ChangeEvent<HTMLInputElement | HTMLSelectElement>,
   ): void => {
     const { name, value } = e.target;
+    setSubmitError("");
     setForm((prev) => ({ ...prev, [name]: value }));
     if (errors[name as keyof FormErrors]) {
       setErrors((prev) => ({ ...prev, [name]: "" }));
     }
   };
 
-  const validate = (): FormErrors => {
-    const newErrors: FormErrors = {};
-    if (!form.firstName.trim()) newErrors.firstName = "First name is required";
-    if (!form.lastName.trim()) newErrors.lastName = "Last name is required";
-    if (!form.nyscCertNo.trim())
-      newErrors.nyscCertNo = "NYSC Discharge Certificate Number is required";
-    if (!form.votersCardNo.trim())
-      newErrors.votersCardNo = "Voters Card Number is required";
-    if (!form.stateOfResidence)
-      newErrors.stateOfResidence = "Please select your state";
-    if (!form.email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
-      newErrors.email = "Valid email address required";
-    }
-    if (
-      !form.whatsapp.trim() ||
-      !/^(\+?234|0)[789][01]\d{8}$/.test(form.whatsapp.replace(/\s/g, ""))
-    ) {
-      newErrors.whatsapp = "Enter a valid Nigerian phone number";
-    }
-    return newErrors;
-  };
-
-  const handleSubmit = (e: FormEvent<HTMLFormElement>): void => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>): Promise<void> => {
     e.preventDefault();
-    const newErrors = validate();
+    if (loading) return;
+    const normalized = normalizeRegistration(form);
+    const newErrors = validateRegistration(normalized);
+    setErrors(newErrors);
+    setSubmitError("");
     if (Object.keys(newErrors).length > 0) {
-      setErrors(newErrors);
       return;
     }
     setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
+    try {
+      const reference = await submitRegistration(normalized);
+      setReferenceId(reference);
+      setForm(normalized);
       setSubmitted(true);
-    }, 1800);
+    } catch (error) {
+      if (error instanceof RegistrationError) {
+        setErrors(error.fields);
+        setSubmitError(error.message);
+      } else {
+        setSubmitError("Your submission could not be saved. Please try again.");
+      }
+    } finally {
+      setLoading(false);
+    }
   };
 
   // ── Success Screen ───────────────────────────────────────────────────────────
@@ -265,8 +212,7 @@ export default function App() {
             Your information has been received and recorded.
           </p>
           <p className="text-gray-400 text-xs mb-6">
-            Reference ID: NGV-
-            {Math.random().toString(36).substring(2, 10).toUpperCase()}
+            Reference ID: {referenceId}
           </p>
           <div className="bg-emerald-50 rounded-lg p-4 text-left text-xs text-emerald-800 space-y-1 mb-6">
             <p>
@@ -310,6 +256,16 @@ export default function App() {
       </div>
 
       <div className="relative z-10 py-8 px-4">
+        <div className="max-w-2xl mx-auto mb-5">
+          <Link
+            to={ROUTES.HOME}
+            className="inline-flex items-center gap-2 text-sm font-medium text-emerald-200 hover:text-white transition-colors"
+          >
+            <span aria-hidden="true">←</span>
+            Back to landing page
+          </Link>
+        </div>
+
         {/* Header */}
         <div className="text-center mb-8">
           <div className="flex justify-center mb-4">
@@ -360,6 +316,7 @@ export default function App() {
               </div>
 
               <form onSubmit={handleSubmit} noValidate>
+                <fieldset disabled={loading} className="min-w-0" aria-busy={loading}>
                 <div className="space-y-5">
                   {/* Name Row */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
@@ -367,6 +324,7 @@ export default function App() {
                       <InputField
                         label="First Name"
                         name="firstName"
+                        error={errors.firstName}
                         placeholder="e.g. Chukwuemeka"
                         value={form.firstName}
                         onChange={handleChange}
@@ -374,7 +332,7 @@ export default function App() {
                         icon="👤"
                       />
                       {errors.firstName && (
-                        <p className="text-red-500 text-xs mt-1">
+                        <p id="firstName-error" role="alert" className="text-red-500 text-xs mt-1">
                           {errors.firstName}
                         </p>
                       )}
@@ -383,13 +341,14 @@ export default function App() {
                       <InputField
                         label="Last Name"
                         name="lastName"
+                        error={errors.lastName}
                         placeholder="e.g. Okafor"
                         value={form.lastName}
                         onChange={handleChange}
                         required
                       />
                       {errors.lastName && (
-                        <p className="text-red-500 text-xs mt-1">
+                        <p id="lastName-error" role="alert" className="text-red-500 text-xs mt-1">
                           {errors.lastName}
                         </p>
                       )}
@@ -401,6 +360,7 @@ export default function App() {
                     <InputField
                       label="NYSC Discharge Certificate No."
                       name="nyscCertNo"
+                        error={errors.nyscCertNo}
                       placeholder="e.g. SC/22A/0012345"
                       value={form.nyscCertNo}
                       onChange={handleChange}
@@ -408,7 +368,7 @@ export default function App() {
                       icon="📋"
                     />
                     {errors.nyscCertNo && (
-                      <p className="text-red-500 text-xs mt-1">
+                      <p id="nyscCertNo-error" role="alert" className="text-red-500 text-xs mt-1">
                         {errors.nyscCertNo}
                       </p>
                     )}
@@ -419,6 +379,7 @@ export default function App() {
                     <InputField
                       label="Voters Card No."
                       name="votersCardNo"
+                        error={errors.votersCardNo}
                       placeholder="e.g. 90LSXXXXXXXXXXXXX"
                       value={form.votersCardNo}
                       onChange={handleChange}
@@ -426,7 +387,7 @@ export default function App() {
                       icon="🗳️"
                     />
                     {errors.votersCardNo && (
-                      <p className="text-red-500 text-xs mt-1">
+                      <p id="votersCardNo-error" role="alert" className="text-red-500 text-xs mt-1">
                         {errors.votersCardNo}
                       </p>
                     )}
@@ -434,7 +395,7 @@ export default function App() {
 
                   {/* State of Residence */}
                   <div>
-                    <label className="block text-xs font-semibold text-emerald-800 mb-1.5 tracking-widest uppercase">
+                    <label htmlFor="stateOfResidence" className="block text-xs font-semibold text-emerald-800 mb-1.5 tracking-widest uppercase">
                       State of Residence <span className="text-red-600">*</span>
                     </label>
                     <div className="relative">
@@ -442,6 +403,9 @@ export default function App() {
                         📍
                       </span>
                       <select
+                        id="stateOfResidence"
+                        aria-invalid={Boolean(errors.stateOfResidence)}
+                        aria-describedby={errors.stateOfResidence ? "stateOfResidence-error" : undefined}
                         name="stateOfResidence"
                         value={form.stateOfResidence}
                         onChange={handleChange}
@@ -460,7 +424,7 @@ export default function App() {
                       </span>
                     </div>
                     {errors.stateOfResidence && (
-                      <p className="text-red-500 text-xs mt-1">
+                      <p id="stateOfResidence-error" role="alert" className="text-red-500 text-xs mt-1">
                         {errors.stateOfResidence}
                       </p>
                     )}
@@ -471,6 +435,7 @@ export default function App() {
                     <InputField
                       label="Email Address"
                       name="email"
+                        error={errors.email}
                       type="email"
                       placeholder="example@mail.com"
                       value={form.email}
@@ -479,7 +444,7 @@ export default function App() {
                       icon="✉️"
                     />
                     {errors.email && (
-                      <p className="text-red-500 text-xs mt-1">
+                      <p id="email-error" role="alert" className="text-red-500 text-xs mt-1">
                         {errors.email}
                       </p>
                     )}
@@ -490,6 +455,7 @@ export default function App() {
                     <InputField
                       label="WhatsApp Phone Number"
                       name="whatsapp"
+                        error={errors.whatsapp}
                       type="tel"
                       placeholder="+234 801 234 5678"
                       value={form.whatsapp}
@@ -498,7 +464,7 @@ export default function App() {
                       icon="📱"
                     />
                     {errors.whatsapp && (
-                      <p className="text-red-500 text-xs mt-1">
+                      <p id="whatsapp-error" role="alert" className="text-red-500 text-xs mt-1">
                         {errors.whatsapp}
                       </p>
                     )}
@@ -528,6 +494,7 @@ export default function App() {
                   </div>
 
                   {/* Submit Button */}
+                  {submitError && <p role="alert" className="text-red-600 text-sm">{submitError}</p>}
                   <button
                     type="submit"
                     disabled={loading}
@@ -561,6 +528,7 @@ export default function App() {
                     )}
                   </button>
                 </div>
+                </fieldset>
               </form>
             </div>
 

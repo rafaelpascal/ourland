@@ -1,73 +1,82 @@
-# React + TypeScript + Vite
+# Ourland
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React/Vite frontend with a NestJS/PostgreSQL API. The registration form submits to `POST /api/registrations`; the landing page contact form submits to `POST /api/contact-messages`. Both are saved to PostgreSQL and return a reference UUID.
 
-Currently, two official plugins are available:
+## Local development
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+Use Node.js 20.19+ and PostgreSQL. Install dependencies from the project root:
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```powershell
+npm install
+npm install --prefix backend
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+The local `backend/.env` has been configured with the supplied database settings and is ignored by Git. For a fresh checkout, copy `backend/.env.example` to `backend/.env` and set your credentials. PostgreSQL must be running and the `ourland-api` database must exist. If needed, create it with pgAdmin or:
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```sql
+CREATE DATABASE "ourland-api";
 ```
+
+Start the API in one terminal:
+
+```powershell
+cd backend
+npm run dev
+```
+
+Start the frontend in another terminal, from the project root:
+
+```powershell
+npm run dev
+```
+
+Open `http://localhost:5173`. Vite proxies `/api` to `http://127.0.0.1:3000`. The explicit IPv4 address avoids other local servers bound to the IPv6 localhost address. The API runs the initial table migration automatically on startup. Schema synchronization is disabled; future schema changes should use migrations.
+
+## Registration validation and responses
+
+Both the browser and API validate required fields, name characters and lengths, certificate/card characters and lengths, Nigerian state selection, email format and length, and Nigerian phone format. These are format checks; they do not verify certificate/card authenticity. Names and document numbers are trimmed, email is lowercased, and phone spaces, parentheses and hyphens are removed before saving. The API rejects extra properties and returns HTTP 400 with field-specific errors. Each valid submission creates a new record; repeat submissions are permitted.
+
+Example request body:
+
+```json
+{
+  "firstName": "Chukwuemeka",
+  "lastName": "Okafor",
+  "nyscCertNo": "SC/22A/0012345",
+  "votersCardNo": "90LS1234567890123",
+  "stateOfResidence": "Lagos",
+  "email": "example@mail.com",
+  "whatsapp": "+2348012345678"
+}
+```
+
+A successful response is HTTP 201 with `referenceId` and `createdAt`. The form shows success after this response. Failed requests preserve entered data and show an error. There is no public endpoint to list submitted personal data.
+
+## Contact messages
+
+The contact form submits `fname`, `lname`, `email`, `phone`, `subject`, and `message` to `POST /api/contact-messages`. Phone is optional; the other fields are required. The API validates field lengths and formats, restricts subjects to the available form topics, trims names/message/phone, and lowercases email. Messages are stored in the `contact_messages` table by a migration run automatically on API startup. Successful responses return only `referenceId` and `createdAt`; there is no public endpoint to read submitted messages.
+
+## Checks
+
+```powershell
+npm run build
+npm run lint
+npm test --prefix backend
+```
+
+To also test a real PostgreSQL save, run from `backend`:
+
+```powershell
+$env:RUN_DATABASE_TESTS = '1'
+npm test
+```
+
+The database tests run migrations, insert test registration/contact records, verify their saved fields, and delete them afterward. Use a test database in CI.
+
+## Deployment configuration
+
+Build the API with `npm run build --prefix backend`, then start it with `npm start --prefix backend`. Set the `POSTGRES_*` variables in the environment or in `backend/.env`. `PORT` defaults to `3000`.
+
+For the frontend, set `VITE_API_URL` to the backend origin before building, or configure your hosting reverse proxy to forward `/api` to the backend. The Vite development proxy is not included in the production build. Set `FRONTEND_ORIGINS` on the backend to a comma-separated list of allowed frontend origins. Serve the deployed frontend and API over HTTPS.
+
+Implementation references: [NestJS validation](https://docs.nestjs.com/techniques/validation) and [TypeORM migration configuration](https://typeorm.io/docs/migrations/setup/).

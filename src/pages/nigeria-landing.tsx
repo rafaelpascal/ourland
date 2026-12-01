@@ -1,6 +1,17 @@
 import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { ROUTES } from "../constants/routes";
+import {
+  CONTACT_MESSAGE_SUBJECTS,
+  ContactMessageError,
+  normalizeContactMessage,
+  submitContactMessage,
+  validateContactMessage,
+} from "../lib/contact-message";
+import type {
+  ContactMessageErrors,
+  ContactMessageForm,
+} from "../lib/contact-message";
 
 interface Institution {
   icon: string;
@@ -246,8 +257,8 @@ function Nav() {
           className="font-black text-lg tracking-tight"
           style={{ fontFamily: "'Georgia', serif" }}
         >
-          <span className="text-amber-400">FOI</span>
-          <span className="text-white"> Nigeria</span>
+          <span className="text-amber-400">SAVE OUR LAND</span>
+          <span className="text-white"> NIGERIA</span>
         </a>
         {/* Desktop links */}
         <ul className="hidden md:flex items-center gap-8 list-none">
@@ -496,7 +507,7 @@ function Mission() {
               Independence is not a privilege — it is the foundation of justice.
             </p>
             <cite className="block mt-5 text-amber-400 text-xs font-bold tracking-widest uppercase not-italic">
-              — FOI Nigeria Founding Charter
+              — SAVE OUR LAND NIGERIA Founding Charter
             </cite>
           </div>
         </FadeIn>
@@ -662,7 +673,7 @@ function CTABanner() {
             fontSize: "clamp(1.8rem, 4vw, 2.6rem)",
           }}
         >
-          Nigeria Belongs to All of Us.
+          As a registered voter add your voice here today
         </h2>
         <p className="text-white/80 mb-8 text-lg">
           Join thousands of citizens speaking up for institutional independence,
@@ -774,7 +785,7 @@ function About() {
 }
 
 function Contact() {
-  const [form, setForm] = useState({
+  const [form, setForm] = useState<ContactMessageForm>({
     fname: "",
     lname: "",
     email: "",
@@ -783,24 +794,60 @@ function Contact() {
     message: "",
   });
   const [submitted, setSubmitted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errors, setErrors] = useState<ContactMessageErrors>({});
+  const [submitError, setSubmitError] = useState("");
+  const [referenceId, setReferenceId] = useState("");
 
   const handleChange = (
     e: React.ChangeEvent<
       HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
     >,
   ) => {
-    setForm((f) => ({ ...f, [e.target.name]: e.target.value }));
+    const { name, value } = e.target;
+    setForm((f) => ({ ...f, [name]: value }));
+    setErrors((current) => ({ ...current, [name]: undefined }));
+    setSubmitError("");
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const { fname, lname, email, subject, message } = form;
-    if (!fname || !lname || !email || !subject || !message) {
-      alert("Please fill in all required fields.");
+    if (isSubmitting) return;
+
+    const normalized = normalizeContactMessage(form);
+    const nextErrors = validateContactMessage(normalized);
+    setErrors(nextErrors);
+    setSubmitError("");
+    if (Object.keys(nextErrors).length > 0) {
       return;
     }
-    setSubmitted(true);
+
+    setIsSubmitting(true);
+    try {
+      setReferenceId(await submitContactMessage(normalized));
+      setSubmitted(true);
+    } catch (error) {
+      if (error instanceof ContactMessageError) {
+        setErrors(error.fields);
+        setSubmitError(error.message);
+      } else {
+        setSubmitError("Your message could not be sent. Please try again.");
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
   };
+
+  const fieldError = (field: keyof ContactMessageErrors) =>
+    errors[field] ? (
+      <p
+        id={`${field}-error`}
+        role="alert"
+        className="text-red-600 text-xs mt-1"
+      >
+        {errors[field]}
+      </p>
+    ) : null;
 
   const inputClass =
     "w-full px-4 py-3 bg-stone-100 border border-stone-200 text-neutral-800 text-sm outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-100 transition-all rounded-none";
@@ -888,6 +935,9 @@ function Contact() {
                   within 48 hours. Together, we will build the Nigeria we
                   deserve.
                 </p>
+                <p className="text-neutral-400 text-xs mt-4">
+                  Reference ID: {referenceId}
+                </p>
               </div>
             ) : (
               <>
@@ -898,83 +948,149 @@ function Contact() {
                   Send Us a Message
                 </h3>
                 <form onSubmit={handleSubmit} noValidate>
-                  <div className="grid grid-cols-2 gap-4 mb-4">
-                    <div>
-                      <label className={labelClass}>First Name *</label>
+                  {submitError && (
+                    <p role="alert" className="mb-4 text-sm text-red-700">
+                      {submitError}
+                    </p>
+                  )}
+                  <fieldset disabled={isSubmitting} className="min-w-0">
+                    <div className="grid grid-cols-2 gap-4 mb-4">
+                      <div>
+                        <label htmlFor="contact-fname" className={labelClass}>
+                          First Name *
+                        </label>
+                        <input
+                          id="contact-fname"
+                          name="fname"
+                          value={form.fname}
+                          onChange={handleChange}
+                          placeholder="Emeka"
+                          maxLength={100}
+                          aria-invalid={Boolean(errors.fname)}
+                          aria-describedby={
+                            errors.fname ? "fname-error" : undefined
+                          }
+                          required
+                          className={inputClass}
+                        />
+                        {fieldError("fname")}
+                      </div>
+                      <div>
+                        <label htmlFor="contact-lname" className={labelClass}>
+                          Last Name *
+                        </label>
+                        <input
+                          id="contact-lname"
+                          name="lname"
+                          value={form.lname}
+                          onChange={handleChange}
+                          placeholder="Okafor"
+                          maxLength={100}
+                          aria-invalid={Boolean(errors.lname)}
+                          aria-describedby={
+                            errors.lname ? "lname-error" : undefined
+                          }
+                          required
+                          className={inputClass}
+                        />
+                        {fieldError("lname")}
+                      </div>
+                    </div>
+                    <div className="mb-4">
+                      <label htmlFor="contact-email" className={labelClass}>
+                        Email Address *
+                      </label>
                       <input
-                        name="fname"
-                        value={form.fname}
+                        id="contact-email"
+                        name="email"
+                        type="email"
+                        value={form.email}
                         onChange={handleChange}
-                        placeholder="Emeka"
+                        placeholder="you@example.com"
+                        maxLength={254}
+                        aria-invalid={Boolean(errors.email)}
+                        aria-describedby={
+                          errors.email ? "email-error" : undefined
+                        }
+                        required
                         className={inputClass}
                       />
+                      {fieldError("email")}
                     </div>
-                    <div>
-                      <label className={labelClass}>Last Name *</label>
+                    <div className="mb-4">
+                      <label htmlFor="contact-phone" className={labelClass}>
+                        Phone / WhatsApp
+                      </label>
                       <input
-                        name="lname"
-                        value={form.lname}
+                        id="contact-phone"
+                        name="phone"
+                        type="tel"
+                        value={form.phone}
                         onChange={handleChange}
-                        placeholder="Okafor"
+                        placeholder="+234 801 234 5678"
+                        maxLength={30}
+                        aria-invalid={Boolean(errors.phone)}
+                        aria-describedby={
+                          errors.phone ? "phone-error" : undefined
+                        }
                         className={inputClass}
                       />
+                      {fieldError("phone")}
                     </div>
-                  </div>
-                  <div className="mb-4">
-                    <label className={labelClass}>Email Address *</label>
-                    <input
-                      name="email"
-                      type="email"
-                      value={form.email}
-                      onChange={handleChange}
-                      placeholder="you@example.com"
-                      className={inputClass}
-                    />
-                  </div>
-                  <div className="mb-4">
-                    <label className={labelClass}>Phone / WhatsApp</label>
-                    <input
-                      name="phone"
-                      type="tel"
-                      value={form.phone}
-                      onChange={handleChange}
-                      placeholder="+234 801 234 5678"
-                      className={inputClass}
-                    />
-                  </div>
-                  <div className="mb-4">
-                    <label className={labelClass}>Subject *</label>
-                    <select
-                      name="subject"
-                      value={form.subject}
-                      onChange={handleChange}
-                      className={inputClass}
+                    <div className="mb-4">
+                      <label htmlFor="contact-subject" className={labelClass}>
+                        Subject *
+                      </label>
+                      <select
+                        id="contact-subject"
+                        name="subject"
+                        value={form.subject}
+                        onChange={handleChange}
+                        aria-invalid={Boolean(errors.subject)}
+                        aria-describedby={
+                          errors.subject ? "subject-error" : undefined
+                        }
+                        required
+                        className={inputClass}
+                      >
+                        <option value="">-- Select a topic --</option>
+                        {CONTACT_MESSAGE_SUBJECTS.map((subject) => (
+                          <option key={subject} value={subject}>
+                            {subject}
+                          </option>
+                        ))}
+                      </select>
+                      {fieldError("subject")}
+                    </div>
+                    <div className="mb-6">
+                      <label htmlFor="contact-message" className={labelClass}>
+                        Message *
+                      </label>
+                      <textarea
+                        id="contact-message"
+                        name="message"
+                        value={form.message}
+                        onChange={handleChange}
+                        rows={4}
+                        placeholder="Tell us how you'd like to get involved, or share what's on your mind…"
+                        maxLength={5000}
+                        aria-invalid={Boolean(errors.message)}
+                        aria-describedby={
+                          errors.message ? "message-error" : undefined
+                        }
+                        required
+                        className={inputClass + " resize-none"}
+                      />
+                      {fieldError("message")}
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={isSubmitting}
+                      className="w-full bg-neutral-950 hover:bg-emerald-800 disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-bold tracking-widest uppercase py-4 transition-colors"
                     >
-                      <option value="">-- Select a topic --</option>
-                      <option>Join the Movement</option>
-                      <option>Share Information / Report</option>
-                      <option>Media Enquiry</option>
-                      <option>Partnership & Collaboration</option>
-                      <option>General Enquiry</option>
-                    </select>
-                  </div>
-                  <div className="mb-6">
-                    <label className={labelClass}>Message *</label>
-                    <textarea
-                      name="message"
-                      value={form.message}
-                      onChange={handleChange}
-                      rows={4}
-                      placeholder="Tell us how you'd like to get involved, or share what's on your mind…"
-                      className={inputClass + " resize-none"}
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    className="w-full bg-neutral-950 hover:bg-emerald-800 text-white text-sm font-bold tracking-widest uppercase py-4 transition-colors"
-                  >
-                    Send Message →
-                  </button>
+                      {isSubmitting ? "Sending..." : "Send Message →"}
+                    </button>
+                  </fieldset>
                 </form>
               </>
             )}
@@ -994,12 +1110,12 @@ function Footer() {
             className="font-black text-xl text-white mb-3"
             style={{ fontFamily: "'Georgia', serif" }}
           >
-            <span className="text-amber-400">FOI</span> Nigeria
+            <span className="text-amber-400">SAVE OUR LAND</span> NIGERIA
           </h3>
           <p className="text-neutral-600 text-sm leading-relaxed">
-            Free Our Institutions Nigeria is a non-partisan citizens movement
-            dedicated to ensuring the independence, accountability, and
-            integrity of Nigeria's national institutions.
+            Save Our Land Nigeria is a non-partisan citizens movement dedicated
+            to ensuring the independence, accountability, and integrity of
+            Nigeria's national institutions.
           </p>
           <div className="flex gap-1 mt-4">
             {["#008751", "#FFFFFF", "#008751"].map((c, i) => (
@@ -1056,7 +1172,7 @@ function Footer() {
       </div>
       <div className="border-t border-white/5 pt-5 flex flex-col sm:flex-row justify-between items-center gap-3">
         <p className="text-neutral-600 text-xs">
-          © {new Date().getFullYear()} Free Our Institutions Nigeria. All rights
+          © {new Date().getFullYear()} Save Our Land Nigeria. All rights
           reserved. Non-partisan. Citizens-powered.
         </p>
         <p className="text-neutral-600 text-xs">
