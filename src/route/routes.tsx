@@ -6,9 +6,9 @@ import RootLayout from "../components/ui/layouts/RootLayouts.tsx";
 
 // Helper function to delay imports safely
 function withDelay(
-  importFn: () => Promise<{ default: React.ComponentType<any> }>,
+  importFn: () => Promise<{ default: React.ComponentType }>,
   delay = 1500,
-): () => Promise<{ default: React.ComponentType<any> }> {
+): () => Promise<{ default: React.ComponentType }> {
   return () =>
     new Promise((resolve) => {
       setTimeout(() => {
@@ -22,6 +22,7 @@ const Landingpage = lazy(
   withDelay(() => import("../pages/nigeria-landing.tsx")),
 );
 const Form = lazy(withDelay(() => import("../pages/foi-form.tsx")));
+const Admin = lazy(withDelay(() => import("../pages/admin.tsx")));
 
 const router = createBrowserRouter([
   {
@@ -40,6 +41,14 @@ const router = createBrowserRouter([
         element: (
           <Suspense>
             <Form />
+          </Suspense>
+        ),
+      },
+      {
+        path: ROUTES.ADMIN,
+        element: (
+          <Suspense fallback={<LoadingScreen />}>
+            <Admin />
           </Suspense>
         ),
       },

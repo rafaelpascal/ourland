@@ -6,7 +6,7 @@
     "dev": "node --watch --watch-path=src dev.cjs",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/main.js",
-    "test": "npm run build && node --test test/registrations.test.cjs test/contact-messages.test.cjs"
+    "test": "npm run build && node --test test/registrations.test.cjs test/contact-messages.test.cjs test/admin.test.cjs"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.0",

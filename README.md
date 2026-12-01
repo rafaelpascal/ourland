@@ -56,6 +56,14 @@ A successful response is HTTP 201 with `referenceId` and `createdAt`. The form s
 
 The contact form submits `fname`, `lname`, `email`, `phone`, `subject`, and `message` to `POST /api/contact-messages`. Phone is optional; the other fields are required. The API validates field lengths and formats, restricts subjects to the available form topics, trims names/message/phone, and lowercases email. Messages are stored in the `contact_messages` table by a migration run automatically on API startup. Successful responses return only `referenceId` and `createdAt`; there is no public endpoint to read submitted messages.
 
+## Admin access and submission management
+
+The admin console is available at `/admin`. The API creates its admin/session tables and adds `pending` status plus internal notes to both submission tables through migrations on startup.
+
+To create the first administrator, set `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD` in the backend environment, then start the API. Use a unique password of 12-128 characters including lowercase and uppercase letters, a number, and a symbol. Bootstrap only creates the first account when no admins exist; remove both environment variables after the initial creation. Admins can add and disable other admins from the console. An active admin cannot disable their own account, and at least one active admin is required.
+
+Admin login uses an eight-hour, HttpOnly, SameSite=Strict cookie. In development, admin requests and CSV downloads always use the Vite `/api` proxy, even when `VITE_API_URL` is set, to keep the session cookie on the frontend host. Login confirms the session before opening the submission list. Production cookies require HTTPS. Keep the frontend and API on the same site so the browser sends the session cookie; configure `FRONTEND_ORIGINS` for the frontend origin. The console lists and searches registrations/contact messages, displays submitted details, allows review status and private-note updates, permanently deletes records, and exports each form type to CSV. These operations require an active admin session; there are no public read endpoints.
+
 ## Checks
 
 ```powershell
@@ -71,7 +79,7 @@ $env:RUN_DATABASE_TESTS = '1'
 npm test
 ```
 
-The database tests run migrations, insert test registration/contact records, verify their saved fields, and delete them afterward. Use a test database in CI.
+The API tests cover validation, admin login/session access, and submission endpoints. PostgreSQL integration tests run migrations, insert test records, verify saved fields, and delete them afterward. Use a test database in CI.
 
 ## Deployment configuration
 

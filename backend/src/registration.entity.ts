@@ -26,6 +26,12 @@ export class Registration {
   @Column({ length: 14 })
   whatsapp!: string;
 
+  @Column({ length: 20, default: 'pending' })
+  status!: 'pending' | 'reviewed' | 'resolved';
+
+  @Column({ type: 'text', default: '' })
+  notes!: string;
+
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt!: Date;
 }

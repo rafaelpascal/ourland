@@ -23,6 +23,12 @@ export class ContactMessage {
   @Column({ type: 'text' })
   message!: string;
 
+  @Column({ length: 20, default: 'pending' })
+  status!: 'pending' | 'reviewed' | 'resolved';
+
+  @Column({ type: 'text', default: '' })
+  notes!: string;
+
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt!: Date;
 }

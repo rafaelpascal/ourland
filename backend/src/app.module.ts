@@ -1,6 +1,13 @@
 import 'dotenv/config';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { Admin } from './admin.entity';
+import { AdminSession } from './admin-session.entity';
+import { AdminBootstrapService } from './admin-bootstrap.service';
+import { AdminAuthController } from './admin-auth.controller';
+import { AdminFormsController } from './admin-forms.controller';
+import { AdminAndSubmissionManagement1796131000000 } from './admin.migration';
+import { AdminsController } from './admins.controller';
 import { ContactMessage } from './contact-message.entity';
 import { ContactMessages1796130000000 } from './contact-messages.migration';
 import { ContactMessagesController } from './contact-messages.controller';
@@ -17,14 +24,25 @@ import { RegistrationsController } from './registrations.controller';
       username: process.env.POSTGRES_USER ?? 'postgres',
       password: process.env.POSTGRES_PASSWORD,
       database: process.env.POSTGRES_DB ?? 'ourland-api',
-      entities: [Registration, ContactMessage],
-      migrations: [InitialRegistration1796083200000, ContactMessages1796130000000],
+      entities: [Registration, ContactMessage, Admin, AdminSession],
+      migrations: [
+        InitialRegistration1796083200000,
+        ContactMessages1796130000000,
+        AdminAndSubmissionManagement1796131000000,
+      ],
       migrationsRun: true,
       synchronize: false,
       retryAttempts: 3,
     }),
-    TypeOrmModule.forFeature([Registration, ContactMessage]),
+    TypeOrmModule.forFeature([Registration, ContactMessage, Admin, AdminSession]),
   ],
-  controllers: [RegistrationsController, ContactMessagesController],
+  controllers: [
+    RegistrationsController,
+    ContactMessagesController,
+    AdminAuthController,
+    AdminFormsController,
+    AdminsController,
+  ],
+  providers: [AdminBootstrapService],
 })
 export class AppModule {}

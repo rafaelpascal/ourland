@@ -9,7 +9,8 @@ async function bootstrap() {
   app.enableCors({
     origin: (process.env.FRONTEND_ORIGINS ?? 'http://localhost:5173')
       .split(',').map((origin) => origin.trim()).filter(Boolean),
-    methods: ['POST'],
+    methods: ['GET', 'POST', 'PATCH', 'DELETE'],
+    credentials: true,
   });
   app.useGlobalPipes(createValidationPipe());
   app.enableShutdownHooks();
