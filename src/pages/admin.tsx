@@ -14,9 +14,11 @@ function SignIn({ onSignedIn }: { onSignedIn: (admin: AdminUser) => void }) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) return;
     setError("");
     setBusy(true);
     try {
@@ -29,12 +31,25 @@ function SignIn({ onSignedIn }: { onSignedIn: (admin: AdminUser) => void }) {
   }
 
   return (
-    <main className="min-h-screen bg-neutral-950 flex items-center justify-center p-5">
-      <form onSubmit={submit} className="w-full max-w-md bg-white p-8 shadow-xl">
-        <p className="text-xs uppercase tracking-[0.2em] text-emerald-700 font-bold mb-2">Save Our Land Nigeria</p>
-        <h1 className="text-2xl font-bold text-neutral-950 mb-6">Admin sign in</h1>
-        {error && <p role="alert" className="mb-4 text-sm text-red-700">{error}</p>}
-        <label htmlFor="admin-email" className="block text-sm font-semibold mb-1">Email</label>
+    <main className="admin-login">
+      <div className="admin-login-card">
+        <section className="admin-login-story" aria-label="Save Our Land Nigeria">
+          <a href="/" className="admin-login-brand"><span className="admin-login-monogram">OL<span /></span><span>Save Our Land<span className="admin-login-brand-subtitle">NIGERIA</span></span></a>
+          <div className="admin-login-story-copy"><span className="admin-login-kicker">The work behind the change</span><h2>A shared purpose.<br />A better Nigeria.</h2><p>A dedicated workspace for the people helping move our mission forward.</p><div className="admin-login-rule" /></div>
+          <div className="admin-login-story-footer"><Icon name="lock" /><span>One team. One shared vision.</span></div>
+          <div className="admin-login-rings" aria-hidden="true"><span /><span /><span /></div>
+        </section>
+        <section className="admin-login-form-panel" aria-labelledby="admin-login-title">
+          <a href="/" className="admin-login-back"><span aria-hidden="true">←</span> Back to website</a>
+          <div className="admin-login-form-content">
+          <span className="admin-login-access"><span /> Admin workspace</span>
+          <h1 id="admin-login-title">Welcome back</h1>
+          <p className="admin-login-intro">Sign in to manage submissions and your team.</p>
+          <form onSubmit={submit} aria-busy={busy}>
+          {error && <p role="alert" id="admin-login-error" className="admin-login-error">{error}</p>}
+          <fieldset disabled={busy} className="admin-login-fields">
+        <label htmlFor="admin-email">Email address</label>
+        <div className="admin-login-input-wrap"><Icon name="mail" />
         <input
           id="admin-email"
           type="email"
@@ -42,26 +57,35 @@ function SignIn({ onSignedIn }: { onSignedIn: (admin: AdminUser) => void }) {
           required
           maxLength={254}
           value={email}
+          placeholder="you@example.com"
+          aria-describedby={error ? "admin-login-error" : undefined}
           onChange={(event) => setEmail(event.target.value)}
-          className="w-full border border-stone-300 px-3 py-2 mb-4"
         />
-        <label htmlFor="admin-password" className="block text-sm font-semibold mb-1">Password</label>
+        </div>
+        <label htmlFor="admin-password">Password</label>
+        <div className="admin-login-input-wrap"><Icon name="lock" />
         <input
           id="admin-password"
-          type="password"
+          type={showPassword ? "text" : "password"}
           autoComplete="current-password"
           required
           value={password}
+          placeholder="Enter your password"
+          aria-describedby={error ? "admin-login-error" : undefined}
           onChange={(event) => setPassword(event.target.value)}
-          className="w-full border border-stone-300 px-3 py-2 mb-5"
         />
-        <button disabled={busy} className="w-full bg-neutral-950 text-white font-bold py-3 disabled:opacity-60">
-          {busy ? "Signing in..." : "Sign in"}
+        <button type="button" className="admin-password-toggle" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword} aria-controls="admin-password"><Icon name={showPassword ? "eye-off" : "eye"} /><span>{showPassword ? "Hide" : "Show"}</span></button>
+        </div>
+        <button type="submit" className="admin-login-submit">
+          {busy ? <><span className="admin-login-spinner" aria-hidden="true" /> Signing in...</> : <>Sign in <Icon name="arrow" /></>}
         </button>
-        <p className="mt-5 text-xs text-neutral-500">
-          Initial admin access must be configured by the server operator.
-        </p>
+        </fieldset>
+        <p className="admin-login-help">Need access? Contact your workspace administrator.</p>
       </form>
+      </div>
+      <p className="admin-login-footer"><Icon name="lock" /> For authorized team members only</p>
+      </section>
+      </div>
     </main>
   );
 }
@@ -70,8 +94,12 @@ function displayName(item: Submission): string {
   return [item.firstName ?? item.fname, item.lastName ?? item.lname].filter(Boolean).join(" ");
 }
 
-function Icon({ name }: { name: "menu" | "forms" | "users" | "close" | "download" | "logout" | "search" | "arrow" }) {
+function Icon({ name }: { name: "menu" | "forms" | "users" | "close" | "download" | "logout" | "search" | "arrow" | "eye" | "eye-off" | "mail" | "lock" }) {
   const paths = {
+    eye: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Zm13 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
+    'eye-off': 'm3 3 18 18M10.6 5.1 12 5c6.5 0 10 7 10 7a19 19 0 0 1-3.1 3.8M6.3 6.3A23 23 0 0 0 2 12s3.5 7 10 7a12 12 0 0 0 5.7-1.7M10 10a3 3 0 0 0 4 4',
+    mail: 'M3 5h18v14H3V5Zm0 1 9 7 9-7',
+    lock: 'M5 10h14v11H5V10Zm3 0V7a4 4 0 0 1 8 0v3m-4 5v2',
     menu: 'M4 6h16M4 12h16M4 18h16',
     forms: 'M8 3h8l4 4v14H4V3h4Zm6 0v6h6M8 13h8M8 17h5',
     users: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
