@@ -1,0 +1,16 @@
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+**/*.local
+.git
+.github
+.codex
+.agents
+.aws
+.vercel
+.vscode
+.idea
+**/*.log
+**/coverage
+**/*.tsbuildinfo

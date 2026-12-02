@@ -83,6 +83,99 @@ The API tests cover validation, admin login/session access, and submission endpo
 
 ## Deployment configuration
 
+### Docker: build and start everything
+
+The root `Dockerfile` builds the frontend and API into one production image.
+Nest serves the frontend and `/api` on the same origin, including React Router
+fallbacks for `/admin` and `/form`. No frontend API URL is required. Environment
+files are excluded from the image; credentials are supplied at runtime.
+
+With Docker running and `backend/.env` configured, run from the repository root.
+
+In Git Bash, Linux, or macOS:
+
+```sh
+bash ./deploy.sh
+```
+
+In PowerShell:
+
+```powershell
+./deploy.ps1
+```
+
+To launch the PowerShell script from Git Bash instead, use
+`powershell.exe -NoProfile -File ./deploy.ps1`. A `.ps1` file uses PowerShell
+syntax and cannot be executed directly as a Bash script.
+
+Or use Compose directly:
+
+```sh
+docker compose --env-file backend/.env up --build -d --wait
+```
+
+Open `http://localhost:8080`, or `/admin` for administration. Compose starts a
+separate PostgreSQL container, waits for the database, runs the API's pending
+migrations on startup, and waits for the app's `/api/health` check. It uses the
+database name, username, password and initial admin settings from `backend/.env`,
+but overrides the database host to the Compose service. This is a **new database**;
+existing records in your laptop's PostgreSQL are not imported.
+
+PostgreSQL records persist in the `postgres_data` Docker volume across restarts
+and rebuilds. The database and API share the container network; only the app port
+is exposed to the host. Changing the database password after initialization also
+requires changing the password in PostgreSQL; editing the env file alone does not
+change an existing database user's password.
+
+```sh
+docker compose --env-file backend/.env logs -f app
+docker compose --env-file backend/.env down
+```
+
+`down` stops the stack and retains its data. Do not add `--volumes` unless you
+intend to delete the database. Set `HTTP_PORT` in the environment file to change
+the public port. For a public server, put the app behind an HTTPS reverse proxy
+and set `FRONTEND_ORIGINS` to the public HTTPS origin. Production admin cookies
+require a secure connection; plain HTTP is only suitable for localhost testing.
+
+### Vercel: one container deployment with a hosted database
+
+The root `vercel.json` selects Vercel's Container framework. Keep the Vercel
+project Root Directory at the repository root and let the Container preset build
+the Dockerfile. Clear previous Vite build/output overrides. The image serves both
+frontend and backend; there is no separate frontend/backend deployment or external
+API rewrite to configure.
+
+In the Vercel project environment, configure:
+
+```dotenv
+NODE_ENV=production
+PORT=8080
+DATABASE_URL=your-hosted-postgresql-connection-string
+FRONTEND_ORIGINS=https://your-project.vercel.app
+BOOTSTRAP_ADMIN_EMAIL=your-admin-email
+BOOTSTRAP_ADMIN_PASSWORD=your-strong-initial-admin-password
+```
+
+Use your database provider's TLS settings, such as `sslmode=require` in the URL,
+or `POSTGRES_SSL=true` for verified TLS. The app limits each instance's database
+pool to five connections; use your provider's pooled connection endpoint when
+deploying on Vercel. Alternatively, configure the individual `POSTGRES_*` variables
+instead of `DATABASE_URL`.
+
+Push the changes to the repository connected to Vercel to trigger a deployment.
+Vercel runs the application image; the Compose PostgreSQL service is only for
+local/server deployments. A hosted PostgreSQL database is required on Vercel.
+Remove bootstrap variables after the first admin is created. Existing records
+must be migrated separately if you want them in the hosted database.
+
+The existing API runs migrations at startup. For multiple production replicas,
+coordinate schema migrations as a separate release operation before scaling.
+
+References: [Vercel Container Runtime](https://vercel.com/docs/functions/runtimes/container).
+
+### Separate frontend and API deployments
+
 Build the API with `npm run build --prefix backend`, then start it with `npm start --prefix backend`. Set the `POSTGRES_*` variables in the environment or in `backend/.env`. `PORT` defaults to `3000`.
 
 For the frontend, set `VITE_API_URL` to the backend origin before building, or configure your hosting reverse proxy to forward `/api` to the backend. The Vite development proxy is not included in the production build. Set `FRONTEND_ORIGINS` on the backend to a comma-separated list of allowed frontend origins. Serve the deployed frontend and API over HTTPS.
